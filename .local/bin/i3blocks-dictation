@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Show REC when vocalinux is actively capturing audio (mic open)
+
+PID=$(pgrep -f "vocalinux" | head -1)
+[ -z "$PID" ] && exit 0
+
+# Active recording = vocalinux has a PCM capture device open
+if ls /proc/"$PID"/fd 2>/dev/null | xargs -I{} readlink /proc/"$PID"/fd/{} 2>/dev/null | grep -q "pcm.*c$\|/dev/snd"; then
+    echo "REC"
+    echo "REC"
+    echo "#ff5555"
+fi

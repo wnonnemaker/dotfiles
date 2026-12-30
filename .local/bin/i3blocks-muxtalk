@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# i3blocks: show muxtalk's saved target and enter-mode state.
+#
+# Renders:  muxtalk sys:1 enter
+#           muxtalk sys:1 no enter
+# where "sys" is the target session name, "1" the target window number, and the
+# trailing word reports whether talk presses Enter after sending.
+#
+# Requires the block to use pango markup. In your i3blocks config add:
+#   markup=pango
+#   interval=2
+#
+# Run `muxtalk` to see the commands that change this state (set / setenter / ...).
+
+# muxtalk keeps its config next to the executable as invoked (symlink not
+# resolved), so mirror that: dirname of the muxtalk on PATH.
+MUXTALK="$(command -v muxtalk)"
+[ -n "$MUXTALK" ] || exit 0
+CONFIG_FILE="$(dirname "$MUXTALK")/muxtalk_target.json"
+
+# No target set yet -> render nothing.
+[ -f "$CONFIG_FILE" ] || exit 0
+
+# Colors
+LABEL_COLOR="#8be9fd"    # "muxtalk" label
+TARGET_COLOR="#cdd6f4"   # session:window
+ENTER_COLOR="#50fa7b"    # "enter"    (talk presses Enter)
+NOENTER_COLOR="#bbbbbb"  # "no enter" (talk does not press Enter)
+
+# Parse JSON: prefer jq, fall back to sed.
+if command -v jq >/dev/null 2>&1; then
+    SESSION=$(jq -r '.session_name // empty' "$CONFIG_FILE" 2>/dev/null)
+    WINDOW=$(jq -r '.window_number  // empty' "$CONFIG_FILE" 2>/dev/null)
+    ENTER=$(jq -r '.enter_mode      // false' "$CONFIG_FILE" 2>/dev/null)
+else
+    SESSION=$(sed -n 's/.*"session_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$CONFIG_FILE")
+    WINDOW=$(sed -n 's/.*"window_number"[[:space:]]*:[[:space:]]*\([0-9]*\).*/\1/p' "$CONFIG_FILE")
+    ENTER=$(sed -n 's/.*"enter_mode"[[:space:]]*:[[:space:]]*\(true\|false\).*/\1/p' "$CONFIG_FILE")
+fi
+
+# Malformed / empty target -> render nothing.
+[ -n "$SESSION" ] && [ -n "$WINDOW" ] || exit 0
+
+if [ "$ENTER" = "true" ]; then
+    ENTER_TEXT="enter"
+    ENTER_C="$ENTER_COLOR"
+else
+    ENTER_TEXT="no enter"
+    ENTER_C="$NOENTER_COLOR"
+fi
+
+FULL="<span color='$LABEL_COLOR'>muxtalk</span> <span color='$TARGET_COLOR'>${SESSION}:${WINDOW}</span> <span color='$ENTER_C'>${ENTER_TEXT}</span>"
+
+echo "$FULL"   # full text
+echo "$FULL"   # short text

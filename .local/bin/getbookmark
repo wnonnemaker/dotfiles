@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+
+BOOKMARKS="$HOME/system/dotfiles/.local/share/bookmark.txt"
+[ -f "$BOOKMARKS" ] || exit 1
+
+SELECTED=$(dmenu -l 20 -p "bookmark:" < "$BOOKMARKS")
+[ -z "$SELECTED" ] && exit 0
+
+# Put the selection on the clipboard and paste it into the focused window.
+printf '%s' "$SELECTED" | xclip -selection clipboard
+xdotool key --clearmodifiers ctrl+shift+v

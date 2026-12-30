@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+
+BOOKMARKS="$HOME/system/dotfiles/.local/share/bookmark.txt"
+CLIP=$(xclip -o -selection clipboard)
+echo "$CLIP" >> "$BOOKMARKS"
+notify-send -t 2000 "Bookmark saved" "$CLIP"

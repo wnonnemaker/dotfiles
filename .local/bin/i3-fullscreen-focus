@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""Move focus to the previous/next sibling window, preserving fullscreen.
+
+i3's directional `focus` is unreliable when chained with `fullscreen disable`
+inside a tabbed/stacked container (focus doesn't move — you just see a flash).
+This targets the sibling by container id instead, which is deterministic.
+
+Usage: i3-fullscreen-focus <prev|next>
+"""
+import json
+import subprocess
+import sys
+
+
+def i3(*args):
+    subprocess.run(["i3-msg", *args], stdout=subprocess.DEVNULL)
+
+
+def main():
+    if len(sys.argv) != 2 or sys.argv[1] not in ("prev", "next"):
+        sys.exit("usage: i3-fullscreen-focus <prev|next>")
+    direction = sys.argv[1]
+
+    tree = json.loads(subprocess.check_output(["i3-msg", "-t", "get_tree"]))
+
+    found = {}
+
+    def walk(node, parent):
+        if node.get("focused"):
+            found["node"] = node
+            found["parent"] = parent
+        for child in node.get("nodes", []) + node.get("floating_nodes", []):
+            walk(child, node)
+
+    walk(tree, None)
+
+    node = found.get("node")
+    parent = found.get("parent")
+    if not node or not parent:
+        return
+
+    ids = [c["id"] for c in parent["nodes"]]
+    idx = ids.index(node["id"])
+    target = idx + 1 if direction == "next" else idx - 1
+    if not (0 <= target < len(ids)):
+        return  # at the edge; nothing to move to
+
+    was_fullscreen = node.get("fullscreen_mode", 0) != 0
+    if was_fullscreen:
+        i3("fullscreen", "disable")
+    i3(f"[con_id={ids[target]}]", "focus")
+    if was_fullscreen:
+        i3("fullscreen", "enable")
+
+
+if __name__ == "__main__":
+    main()

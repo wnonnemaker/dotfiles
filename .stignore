@@ -1,0 +1,20 @@
+// Allow specific dotfiles
+!.bashrc
+!.bash_profile
+!.gitconfig
+!.tmux.conf
+!.haskeline
+!.xinitrc
+!.gitignore
+!.stignore
+
+// Allow specific directories and their contents
+!.config/
+!.config/**
+!.local/
+!.local/**
+!.system/
+!.system/**
+
+// Ignore everything else
+*

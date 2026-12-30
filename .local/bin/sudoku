@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""Print today's NYT easy, medium and hard sudoku, one per page.
+
+Usage: sudoku [lp options...]   e.g. `sudoku -d HP_Color_LaserJet_M255dw`
+Set SUDOKU_NO_PRINT=1 to just write the PDF and print its path.
+"""
+import json, os, re, subprocess, sys, tempfile, urllib.request
+
+URL = "https://www.nytimes.com/puzzles/sudoku/hard"
+UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36"
+
+req = urllib.request.Request(URL, headers={"User-Agent": UA})
+html = urllib.request.urlopen(req, timeout=30).read().decode()
+m = re.search(r"window\.gameData\s*=\s*(\{.*?\})\s*</script>", html, re.S)
+if not m:
+    sys.exit("sudoku: couldn't find puzzle data on the NYT page")
+data = json.loads(m.group(1))
+
+
+def grid(cells):
+    rows = []
+    for r in range(9):
+        tds = "".join(f"<td>{cells[r * 9 + c] or ''}</td>" for c in range(9))
+        rows.append(f"<tr>{tds}</tr>")
+    return "<table>" + "".join(rows) + "</table>"
+
+
+pages = []
+for level in ("easy", "medium", "hard"):
+    p = data[level]
+    pages.append(f"""<section>
+  <h1>NYT Sudoku &mdash; {p['difficulty']}</h1>
+  <h2>{p['day_of_week']}, {data['displayDate']}</h2>
+  {grid(p['puzzle_data']['puzzle'])}
+</section>""")
+
+doc = f"""<!doctype html><html><head><meta charset="utf-8"><style>
+@page {{ size: letter; margin: 0.6in; }}
+body {{ font-family: Georgia, serif; margin: 0; }}
+section {{ page-break-after: always; text-align: center; }}
+section:last-child {{ page-break-after: auto; }}
+h1 {{ font-size: 26pt; margin: 0.2in 0 0.05in; }}
+h2 {{ font-size: 13pt; font-weight: normal; margin: 0 0 0.4in; color: #333; }}
+table {{ border-collapse: collapse; margin: 0 auto; border: 3px solid #000; }}
+td {{ width: 0.78in; height: 0.78in; border: 1px solid #555; text-align: center;
+      vertical-align: middle; font-size: 30pt; font-family: Helvetica, Arial, sans-serif; padding: 0; }}
+td:nth-child(3n) {{ border-right: 3px solid #000; }}
+tr:nth-child(3n) td {{ border-bottom: 3px solid #000; }}
+</style></head><body>{''.join(pages)}</body></html>"""
+
+tmp = tempfile.mkdtemp(prefix="sudoku-")
+html_path = os.path.join(tmp, "sudoku.html")
+pdf_path = os.path.join(tmp, f"nyt-sudoku-{data['easy']['print_date']}.pdf")
+with open(html_path, "w") as f:
+    f.write(doc)
+
+subprocess.run(
+    ["chromium", "--headless", "--disable-gpu", "--no-pdf-header-footer",
+     f"--print-to-pdf={pdf_path}", f"file://{html_path}"],
+    check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+)
+
+if os.environ.get("SUDOKU_NO_PRINT"):
+    print(pdf_path)
+else:
+    subprocess.run(["lp", *sys.argv[1:], pdf_path], check=True)

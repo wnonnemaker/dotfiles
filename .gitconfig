@@ -1,0 +1,6 @@
+[user]
+	name  = Will Nonnemaker
+	email = wnonnemaker@gmail.com
+
+[init]
+	defaultBranch = main
