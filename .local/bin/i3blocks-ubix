@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# i3blocks: display "UBIX : Mode : Status" from $XDG_RUNTIME_DIR/ubix/status.json
+# When status is anything other than "idle", the Mode text flashes (toggles color).
+#
+# Requires the block to use pango markup. In your i3blocks config add:
+#   markup=pango
+#   interval=1
+#
+# JSON format: {"status": "idle", "mode": "SCRIBE"}
+
+RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+STATUS_FILE="$RUNTIME_DIR/ubix/status.json"
+
+# Colors
+LABEL_COLOR="#8be9fd"   # "UBIX" label
+IDLE_COLOR="#bbbbbb"    # mode/status when idle
+ACTIVE_COLOR="#50fa7b"  # mode/status when active (bright phase)
+DIM_COLOR="#2e4d38"     # mode when active (dim phase of the flash)
+
+# No file -> render nothing
+[ -f "$STATUS_FILE" ] || exit 0
+
+# Parse JSON: prefer jq, fall back to sed
+if command -v jq >/dev/null 2>&1; then
+    STATUS=$(jq -r '.status // "unknown"' "$STATUS_FILE" 2>/dev/null)
+    MODE=$(jq -r '.mode // "?"' "$STATUS_FILE" 2>/dev/null)
+else
+    STATUS=$(sed -n 's/.*"status"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$STATUS_FILE")
+    MODE=$(sed -n 's/.*"mode"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$STATUS_FILE")
+fi
+
+[ -z "$STATUS" ] && STATUS="unknown"
+[ -z "$MODE" ] && MODE="?"
+
+# Escape any pango/markup-sensitive characters
+esc() { printf '%s' "$1" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g'; }
+MODE_E=$(esc "$MODE")
+STATUS_E=$(esc "$STATUS")
+
+# Lowercase status for comparison
+STATUS_LC=$(printf '%s' "$STATUS" | tr '[:upper:]' '[:lower:]')
+
+if [ "$STATUS_LC" = "idle" ] || [ "$STATUS_LC" = "off" ]; then
+    MODE_COLOR="$IDLE_COLOR"
+    STATUS_COLOR="$IDLE_COLOR"
+else
+    MODE_COLOR="$ACTIVE_COLOR"
+    # Flash: toggle the Status color each refresh based on current second parity
+    if [ $(( $(date +%s) % 2 )) -eq 0 ]; then
+        STATUS_COLOR="$ACTIVE_COLOR"
+    else
+        STATUS_COLOR="$DIM_COLOR"
+    fi
+fi
+
+FULL="<span foreground=\"$LABEL_COLOR\">UBIX</span> : "
+FULL+="<span foreground=\"$MODE_COLOR\">$MODE_E</span> : "
+FULL+="<span foreground=\"$STATUS_COLOR\">$STATUS_E</span>"
+
+# i3blocks output: full_text, short_text
+echo "$FULL"
+echo "UBIX"

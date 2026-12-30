@@ -1,0 +1,11 @@
+#!/bin/bash
+if bluetoothctl show | grep -q "Powered: yes"; then
+    dev=$(bluetoothctl info 2>/dev/null | grep "Connected: yes" -B 10 | grep "Name:" | head -1 | cut -d ' ' -f2-)
+    if [ -n "$dev" ]; then
+        echo $'\uf294'" ${dev}"
+    else
+        echo $'\uf293'
+    fi
+else
+    echo ""
+fi

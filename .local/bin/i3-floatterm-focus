@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Toggle focus on the floatterm window.
+# If floatterm is already focused, return focus to the tiling layer.
+# If there is no floatterm window at all, open the ubix chat.
+if ! xdotool search --class floatterm >/dev/null 2>&1; then
+    exec /home/will/projects/software/pyubix/.venv/bin/ubix-chat
+fi
+FOCUSED_CLASS=$(xdotool getactivewindow getwindowclassname 2>/dev/null)
+if [ "$FOCUSED_CLASS" = "floatterm" ]; then
+    i3-msg "focus tiling"
+else
+    i3-msg '[class="floatterm"] focus'
+fi

@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Toggle visibility of the floatterm window via the i3 scratchpad.
+# Scratchpad windows live under the __i3_scratch workspace node, not the output node.
+IN_SCRATCH=$(i3-msg -t get_tree | jq -r \
+    '.. | objects | select(.type? == "workspace" and .name? == "__i3_scratch") | .floating_nodes[]? | select(.window_properties?.class? == "floatterm") | .id' \
+    2>/dev/null)
+
+if [ -n "$IN_SCRATCH" ]; then
+    i3-msg '[class="floatterm"] scratchpad show'
+else
+    i3-msg '[class="floatterm"] move scratchpad'
+fi

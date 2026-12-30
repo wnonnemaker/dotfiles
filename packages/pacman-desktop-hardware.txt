@@ -1,0 +1,7 @@
+nvidia-open
+nvidia-utils
+cuda
+cudnn
+amd-ucode
+xf86-video-vesa
+ddcutil
