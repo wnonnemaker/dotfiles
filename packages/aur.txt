@@ -1,10 +1,6 @@
 brave-bin
-claude-code
 foo2zjs-nightly
 hplip-plugin
 localsend
 nomacs
-ocrmypdf
-openclaw
 playwright
-plex-media-server
